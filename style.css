@@ -82,7 +82,7 @@ button:disabled { opacity: .45; }
   box-sizing: border-box;
 }
 @media (min-width: 720px) {
-  .sheet { left: 12px; right: auto; bottom: 12px; width: 380px; border-radius: 16px; padding-bottom: 12px; }
+  .sheet { left: 12px; right: auto; bottom: 12px; width: 460px; max-height: calc(100vh - 76px); border-radius: 16px; padding: 14px 20px; font-size: 16px; }
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .caret { display: inline-block; transition: transform .2s; color: var(--muted); }
@@ -222,7 +222,7 @@ label.btn { display: inline-flex; align-items: center; min-height: 36px; padding
   box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
   box-sizing: border-box;
 }
-@media (min-width: 720px) { .prof { left: 404px; } }
+@media (min-width: 720px) { .prof { left: 484px; } }
 .prof-head { display: flex; align-items: center; gap: 8px; }
 .prof-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prof-head small { color: var(--muted); white-space: nowrap; }
@@ -235,3 +235,11 @@ label.btn { display: inline-flex; align-items: center; min-height: 36px; padding
 .viewer[hidden] { display: none; }
 .viewer img { max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; }
 .new-tag[hidden] { display: none; }
+
+/* PC：操作画面を大きく（後ろに置いて、上の決まりより優先させる） */
+@media (min-width: 720px) {
+  .tools { max-height: 50vh; }
+  .actions button, .tools .row button { min-height: 40px; font-size: 15px; padding: 0 12px; }
+  .info small, .detail { font-size: 14px; }
+  .hint { font-size: 13px; }
+}

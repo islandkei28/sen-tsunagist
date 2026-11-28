@@ -203,7 +203,7 @@ function fitTo(list) {
   if (w > e) return;
   const wide = window.innerWidth >= 720;
   map.fitBounds([[w, s], [e, n]], {
-    padding: { top: 60, left: wide ? 410 : 30, right: 60, bottom: (wide ? 0 : $('sheet').offsetHeight) + 30 },
+    padding: { top: 60, left: wide ? 490 : 30, right: 60, bottom: (wide ? 0 : $('sheet').offsetHeight) + 30 },
     maxZoom: 16, duration: 600,
   });
 }
