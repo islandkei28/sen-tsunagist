@@ -1,4 +1,4 @@
-# KMLライト
+# 線つなぎist
 
 KML / KMZ / GPX の線を軽くして地図に表示する PWA。iPhone・Android 共通。ビルド不要（そのまま置けば動く）。
 

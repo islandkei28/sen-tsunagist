@@ -1,6 +1,6 @@
 {
-  "name": "KMLライト",
-  "short_name": "KMLライト",
+  "name": "線つなぎist",
+  "short_name": "線つなぎist",
   "description": "KML / KMZ / GPX の線を軽くして地図に表示する",
   "start_url": "./",
   "scope": "./",
