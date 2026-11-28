@@ -6,11 +6,13 @@ import zlib
 
 BG = (0x1F, 0x7A, 0x5A)
 WHITE = (255, 255, 255)
-END = (0xF5, 0xA6, 0x23)
+# 「線つなぎ」：色ちがいの線（別々のルート）を、輪の点でつないだ形
 # 0..1 の座標。マスク（丸く切られる）でも見えるよう中央 80% に収める
-ROUTE = [(0.27, 0.70), (0.40, 0.50), (0.52, 0.60), (0.62, 0.38), (0.73, 0.30)]
-LINE_W = 0.065
-DOT_R = 0.065
+NODES = [(0.25, 0.68), (0.42, 0.46), (0.58, 0.62), (0.75, 0.34)]
+SEG_COLORS = [(255, 255, 255), (0xFF, 0xD1, 0x4A), (0x8F, 0xE3, 0xFF)]
+LINE_W = 0.075
+RING_R = 0.075   # 点の外側（白）
+HOLE_R = 0.040   # 点の内側（背景色）
 
 
 def seg_dist(px, py, a, b):
@@ -33,11 +35,14 @@ def render(size):
         for i in range(size):
             x = (i + 0.5) / size
             c = BG
-            d = min(seg_dist(x, y, ROUTE[k], ROUTE[k + 1]) for k in range(len(ROUTE) - 1))
-            c = mix(c, WHITE, max(0.0, min(1.0, (LINE_W / 2 - d) / aa + 0.5)))
-            for (cx, cy), col in ((ROUTE[0], WHITE), (ROUTE[-1], END)):
+            for k, col in enumerate(SEG_COLORS):
+                d = seg_dist(x, y, NODES[k], NODES[k + 1])
+                c = mix(c, col, max(0.0, min(1.0, (LINE_W / 2 - d) / aa + 0.5)))
+            for k, (cx, cy) in enumerate(NODES):
                 d = math.hypot(x - cx, y - cy)
-                c = mix(c, col, max(0.0, min(1.0, (DOT_R - d) / aa + 0.5)))
+                c = mix(c, WHITE, max(0.0, min(1.0, (RING_R - d) / aa + 0.5)))
+                if 0 < k < len(NODES) - 1:  # つなぎ目は輪、両端は塗りつぶし
+                    c = mix(c, BG, max(0.0, min(1.0, (HOLE_R - d) / aa + 0.5)))
             row += bytes(c)
         rows.append(bytes(row))
     raw = zlib.compress(b"".join(rows), 9)
