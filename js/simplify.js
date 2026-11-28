@@ -1,8 +1,16 @@
 // Douglas–Peucker 法で点を間引く（再帰を使わないので長い線でも落ちない）。
 // pts は [lon, lat, lon, lat, ...]、tol は許す誤差（メートル）。
 export function simplify(pts, tol) {
+  const keep = keepMask(pts, tol);
+  const out = [];
+  for (let i = 0; i < keep.length; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
+  return out;
+}
+
+// 残す点に 1 が立った配列を返す
+export function keepMask(pts, tol) {
   const n = pts.length / 2;
-  if (n <= 2 || tol <= 0) return pts.slice();
+  if (n <= 2 || tol <= 0) return new Uint8Array(n).fill(1);
   const kx = 111320 * Math.cos(pts[1] * Math.PI / 180), ky = 110540;
   const x = new Float64Array(n), y = new Float64Array(n);
   for (let i = 0; i < n; i++) { x[i] = pts[2 * i] * kx; y[i] = pts[2 * i + 1] * ky; }
@@ -34,7 +42,6 @@ export function simplify(pts, tol) {
     }
   }
 
-  const out = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
-  return out;
+  return keep;
 }
+

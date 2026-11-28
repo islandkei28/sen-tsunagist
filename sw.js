@@ -1,11 +1,12 @@
 // オフラインでも開けるようにアプリ本体と見た地図タイルを保存する。
 // Android の共有メニューから届いたファイルも受け取る。
-const APP = 'app-v10';
+const APP = 'app-v11';
 const TILES = 'tiles-v1';
 const TILE_MAX = 3000;
 const SHELL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/format.js', 'js/convert-worker.js', 'js/kml-parse.js', 'js/simplify.js',
+  'js/stats.js', 'js/dem.js', 'js/zip.js',
   'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/maplibre-gl-4.7.1/maplibre-gl-csp.js', 'vendor/maplibre-gl-4.7.1/maplibre-gl-csp-worker.js',
   'vendor/maplibre-gl-4.7.1/maplibre-gl.css',

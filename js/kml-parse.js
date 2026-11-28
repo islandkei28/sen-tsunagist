@@ -1,6 +1,7 @@
 // KML / GPX を少しずつ読み、線だけを取り出す。
 //   KML: Placemark の LineString / LinearRing / gx:Track
 //   GPX: trk の trkseg（trkpt）、rte（rtept）。GPX の trk / rte は KML の Placemark と同じに扱う
+// 点ごとの標高（KML の3つ目の値、GPX の ele）と時刻（gx:Track の when、GPX の time）も、あれば取る
 // 大きなファイルでもメモリに全部載せないよう、DOMParser は使わない。
 
 const local = q => q.slice(q.indexOf(':') + 1);
@@ -24,7 +25,7 @@ export class KmlLineReader {
     this.stack = [];
     this.styles = new Map();     // Style id → { color, width }
     this.styleMaps = new Map();  // StyleMap id → normal の styleUrl
-    this.placemarks = [];        // { name, styleUrl, color, width, lines: [[lon, lat, ...]] }
+    this.placemarks = [];        // { name, styleUrl, color, width, lines: [[lon, lat, ...]], zs: [[標高]], ts: [[時刻 ms]] }
     this.docName = '';
     this.firstWhen = '';         // 最初に出てきた日時（KML の when / begin、GPX の time）
     this.pm = null;
@@ -32,6 +33,10 @@ export class KmlLineReader {
     this.styleMap = null;
     this.pair = null;
     this.line = null;
+    this.lz = null;              // this.line の点ごとの標高（なければ NaN）
+    this.lt = null;              // this.line の点ごとの時刻
+    this.whens = null;           // gx:Track の when
+    this.inPt = false;
     this.coordsOn = false;
     this.carry = '';
     this.text = null;
@@ -105,18 +110,21 @@ export class KmlLineReader {
     this.stack.push(name);
     switch (name) {
       case 'Placemark': case 'trk': case 'rte':
-        this.pm = { name: '', styleUrl: '', color: null, width: null, lines: [] };
-        if (name === 'rte') this.line = [];
+        this.pm = { name: '', styleUrl: '', color: null, width: null, lines: [], zs: [], ts: [] };
+        if (name === 'rte') this._newLine();
         break;
       case 'trkseg':
-        this.line = [];
+        this._newLine();
         break;
       case 'trkpt': case 'rtept':
         if (this.line) {
           const lat = +/\blat\s*=\s*["']([^"']*)["']/.exec(raw)?.[1];
           const lon = +/\blon\s*=\s*["']([^"']*)["']/.exec(raw)?.[1];
-          if (Number.isFinite(lon) && Number.isFinite(lat)) this.line.push(lon, lat);
+          if (Number.isFinite(lon) && Number.isFinite(lat)) { this.line.push(lon, lat); this.lz.push(NaN); this.lt.push(NaN); this.inPt = true; }
         }
+        break;
+      case 'ele':
+        if (this.inPt) this.text = '';
         break;
       case 'Style':
         this.style = { id, color: null, width: null };
@@ -127,8 +135,12 @@ export class KmlLineReader {
       case 'Pair':
         this.pair = { key: '', url: '' };
         break;
-      case 'LineString': case 'LinearRing': case 'Track':
-        this.line = [];
+      case 'LineString': case 'LinearRing':
+        this._newLine();
+        break;
+      case 'Track':
+        this._newLine();
+        this.whens = [];
         break;
       case 'coordinates':
         if (this.line) { this.coordsOn = true; this.carry = ''; }
@@ -146,9 +158,15 @@ export class KmlLineReader {
         this.text = '';
         break;
       case 'when': case 'begin': case 'time':
-        if (!this.firstWhen) this.text = '';
+        if (!this.firstWhen || this.inPt || (this.whens && name === 'when')) this.text = '';
         break;
     }
+  }
+
+  _newLine() {
+    this.line = [];
+    this.lz = [];
+    this.lt = [];
   }
 
   _close(name) {
@@ -179,7 +197,16 @@ export class KmlLineReader {
         if (t !== null && this.pair) this.pair.key = t.trim();
         break;
       case 'when': case 'begin': case 'time':
-        if (t !== null && !this.firstWhen) this.firstWhen = t.trim();
+        if (t === null) break;
+        if (!this.firstWhen) this.firstWhen = t.trim();
+        if (this.inPt && name === 'time' && this.lt.length) this.lt[this.lt.length - 1] = Date.parse(t.trim());
+        else if (this.whens && name === 'when') this.whens.push(Date.parse(t.trim()));
+        break;
+      case 'ele':
+        if (t !== null && this.inPt && this.lz.length) this.lz[this.lz.length - 1] = parseFloat(t);
+        break;
+      case 'trkpt': case 'rtept':
+        this.inPt = false;
         break;
       case 'Style': {
         const st = this.style;
@@ -213,20 +240,32 @@ export class KmlLineReader {
         if (t !== null && this.line) {
           const p = t.trim().split(/\s+/);
           const lon = +p[0], lat = +p[1];
-          if (Number.isFinite(lon) && Number.isFinite(lat)) this.line.push(lon, lat);
+          if (Number.isFinite(lon) && Number.isFinite(lat)) { this.line.push(lon, lat); this.lz.push(parseFloat(p[2])); this.lt.push(NaN); }
         }
         break;
-      case 'LineString': case 'LinearRing': case 'Track': case 'trkseg':
-        if (this.line && this.pm && this.line.length >= 4) this.pm.lines.push(this.line);
-        this.line = null;
+      case 'Track':
+        if (this.line && this.whens && this.whens.length === this.lt.length) this.lt = this.whens;
+        this.whens = null;
+        this._endLine();
+        break;
+      case 'LineString': case 'LinearRing': case 'trkseg':
+        this._endLine();
         break;
       case 'Placemark': case 'trk': case 'rte':
-        if (name === 'rte' && this.line && this.pm && this.line.length >= 4) this.pm.lines.push(this.line);
-        if (name === 'rte') this.line = null;
+        if (name === 'rte') this._endLine();
         if (this.pm && this.pm.lines.length) this.placemarks.push(this.pm);
         this.pm = null;
         break;
     }
+  }
+
+  _endLine() {
+    if (this.line && this.pm && this.line.length >= 4) {
+      this.pm.lines.push(this.line);
+      this.pm.zs.push(this.lz);
+      this.pm.ts.push(this.lt);
+    }
+    this.line = null;
   }
 
   // "lon,lat[,alt] lon,lat ..." を少しずつ読む。最後の欠けた組は carry に残す
@@ -241,7 +280,12 @@ export class KmlLineReader {
       const b = p.indexOf(',', a + 1);
       const lon = +p.slice(0, a);
       const lat = +(b < 0 ? p.slice(a + 1) : p.slice(a + 1, b));
-      if (Number.isFinite(lon) && Number.isFinite(lat)) line.push(lon, lat);
+      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+        line.push(lon, lat);
+        this.lz.push(b < 0 ? NaN : parseFloat(p.slice(b + 1)));
+        this.lt.push(NaN);
+      }
+
     }
   }
 }

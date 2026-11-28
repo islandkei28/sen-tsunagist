@@ -36,12 +36,31 @@
 
     <div id="tools" class="tools" hidden>
       <input id="search" type="search" placeholder="名前・日付で探す（例：2025-08）" autocomplete="off">
+      <p id="totals" class="totals"></p>
       <div class="row start">
         <button id="showAll">全部表示</button>
         <button id="hideAll">全部隠す</button>
         <button id="yearMode" aria-pressed="false">年で色分け</button>
-        <button id="backupBtn">バックアップを書き出す</button>
+        <button id="heatMode" aria-pressed="false">重ね描き</button>
       </div>
+      <p class="hint">重ね描き：全部の線を同じ色で薄く重ね、何度も通った道ほど濃く見せます。</p>
+      <div id="tagAdmin" class="tag-admin" hidden>
+        <p class="lbl">タグ <small>（押すと名前と色を変えられます。タグはルートの「タグ・太さ」で付けます）</small></p>
+        <div id="tagList" class="tags"></div>
+        <div id="tagEdit" class="new-tag" hidden>
+          <input id="tagName" type="text" maxlength="30" aria-label="タグの名前">
+          <input id="tagColor" type="color" aria-label="タグの色">
+          <button id="tagDel" class="danger">消す</button>
+          <button id="tagSave" class="primary">保存</button>
+        </div>
+      </div>
+      <p class="lbl">書き出す</p>
+      <div class="row start">
+        <button id="backupBtn">バックアップ</button>
+        <button id="pngBtn">地図を画像で保存</button>
+        <button id="gmapBtn">Googleマイマップ用</button>
+      </div>
+      <p class="hint">Googleマイマップ用：地図に出ているルートを KMZ にします。<a href="https://www.google.com/maps/d/" target="_blank" rel="noopener">Googleマイマップ</a>で「新しい地図を作成」→「インポート」でこのファイルを選ぶと、Googleマップのアプリの「保存済み」→「マップ」からも見られます。1つのファイルは線2,000本・5MBまでなので、超えるときは分けて書き出します（マイマップでは1ファイルを1レイヤーに読み込みます。1つの地図は10レイヤーまで）。</p>
       <p class="hint">開くボタンでは、複数のKML/KMZ/GPX、ログを詰めたzip（Stravaの一括書き出しも）、バックアップ（.json.gz）も選べます。</p>
     </div>
 
@@ -66,6 +85,20 @@
     <p id="empty" class="empty">KML / KMZ / GPX を開くと、線を軽くして地図に表示します。まとめて選んだり、zip で入れたりもできます。</p>
   </section>
 
+  <div id="prof" class="prof" hidden>
+    <div class="prof-head"><b id="profName"></b><small id="profInfo"></small><button id="profClose" aria-label="閉じる">×</button></div>
+    <div id="profBody"></div>
+  </div>
+
+  <div id="viewer" class="viewer" hidden>
+    <img id="viewerImg" alt="">
+    <div class="row">
+      <button id="viewerDel" class="danger">この写真を消す</button>
+      <button id="viewerClose" class="primary">閉じる</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
+
 </body>
 </html>

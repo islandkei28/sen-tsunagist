@@ -6,6 +6,7 @@
 import { KmlLineReader } from './kml-parse.js';
 import { simplify } from './simplify.js';
 import { FORMAT, encode } from './format.js';
+import { trackStats } from './stats.js';
 
 const TRACK_FILE = /\.(kml|kmz|gpx)(\.gz)?$/i;
 const PALETTE = ['#e6194b', '#3c78d8', '#2e9d4f', '#f58231', '#911eb4', '#0aa5b5', '#d4a017', '#c2185b'];
@@ -73,6 +74,9 @@ async function convert({ file, entry, tolerance }) {
     }
   }
   if (!lines.length) throw new Error('線（トラック）が見つかりませんでした');
+  const segs = [];
+  for (const pm of reader.placemarks) pm.lines.forEach((pts, i) => segs.push({ pts, zs: pm.zs[i], ts: pm.ts[i] }));
+  const { stats, prof } = trackStats(segs);
 
   // 名前：ファイルの名前 → 線が1つだけならその名前（Strava の GPX は「Morning Ride」など）→ ファイル名
   const one = reader.placemarks.length === 1 ? reader.placemarks[0].name : '';
@@ -80,8 +84,10 @@ async function convert({ file, entry, tolerance }) {
     type: FORMAT, v: 1,
     name: reader.docName || one || name.replace(TRACK_FILE, ''),
     date: logDate(reader.firstWhen, name, lastMod),
-    bbox: [w, s, ea, n], lines,
+    bbox: [w, s, ea, n], lines, stats,
   };
+  if (prof) data.prof = prof;
+
   const outBytes = new TextEncoder().encode(JSON.stringify(data)).length;
   return { type: 'done', data, src: { name, bytes: src.size }, stats: { inBytes: src.size, outBytes, ptsIn, ptsOut, lines: lines.length } };
 }
