@@ -37,7 +37,8 @@ http://localhost:8790/ を開く。テスト用ファイルは `python devtools/
 
 ## スマホで使う
 
-Service Worker と現在地は HTTPS が必要。GitHub Pages（main の最上位）で公開していて、main に push すると反映される：https://islandkei28.github.io/kml-light/
+Service Worker と現在地は HTTPS が必要。GitHub Pages（main の最上位）で公開していて、main に push すると反映される：https://islandkei28.github.io/sen-tsunagist/
+旧URL（`/kml-light/`）には、新しいURLへ移す案内ページを別リポジトリ（islandkei28/kml-light、手元は `C:\dev\kml-light-redirect`）で置いている。
 `_headers` は Cloudflare Pages に移すとき用（GitHub Pages では使われない）。
 公開したURLを開いて、iPhone は Safari の共有 →「ホーム画面に追加」、Android は Chrome のメニュー →「アプリをインストール」。
 
