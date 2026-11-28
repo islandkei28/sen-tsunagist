@@ -8,13 +8,18 @@ const BASES = [
   { id: 'std', label: '標準', url: GSI + 'std/{z}/{x}/{y}.png', attr: GSI_ATTR },
   { id: 'pale', label: '淡色', url: GSI + 'pale/{z}/{x}/{y}.png', attr: GSI_ATTR },
   { id: 'photo', label: '写真', url: GSI + 'seamlessphoto/{z}/{x}/{y}.jpg', attr: GSI_ATTR },
+  // 白地図はズーム5〜14だけ。それより引くと何も出ない（白紙と同じ）
+  { id: 'blank', label: '白地図', url: GSI + 'blank/{z}/{x}/{y}.png', minzoom: 5, maxzoom: 14, attr: GSI_ATTR },
   {
     id: 'osm', label: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxzoom: 19,
     attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors',
   },
+  { id: 'none', label: '白紙' },   // タイルを読まない。下の白い背景だけ
 ];
+const baseName = b => b.id === 'osm' ? 'OpenStreetMap' : b.id === 'none' ? '白紙（地図なし）' : '地理院 ' + b.label;
 const BACKUP = 'kml-light-backup';
 const YEAR_COLORS = ['#e6194b', '#3c78d8', '#2e9d4f', '#f58231', '#911eb4', '#0aa5b5', '#d4a017', '#c2185b', '#6d4c41', '#455a64'];
+const LINE_COLORS = ['#e6194b', '#f58231', '#d4a017', '#2e9d4f', '#0aa5b5', '#3c78d8', '#1f3a93', '#911eb4', '#c2185b', '#6d4c41', '#222222', '#888888'];
 
 let routes = [];            // 保存したルート { id, created, visible, bytes, src: { name, bytes }, data }
 let preview = null;         // 変換したがまだ保存していないデータ
@@ -49,12 +54,15 @@ const map = new maplibregl.Map({
   attributionControl: { compact: true },
   style: {
     version: 8,
-    sources: Object.fromEntries(BASES.map(b => [b.id, {
-      type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: b.maxzoom || 18, attribution: b.attr,
+    sources: Object.fromEntries(BASES.filter(b => b.url).map(b => [b.id, {
+      type: 'raster', tiles: [b.url], tileSize: 256, minzoom: b.minzoom || 0, maxzoom: b.maxzoom || 18, attribution: b.attr,
     }])),
-    layers: BASES.map((b, i) => ({
-      id: b.id, type: 'raster', source: b.id, layout: { visibility: i === baseIdx ? 'visible' : 'none' },
-    })),
+    layers: [
+      { id: 'paper', type: 'background', paint: { 'background-color': '#ffffff' } },
+      ...BASES.filter(b => b.url).map(b => ({
+        id: b.id, type: 'raster', source: b.id, layout: { visibility: b === BASES[baseIdx] ? 'visible' : 'none' },
+      })),
+    ],
   },
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
@@ -93,7 +101,7 @@ function renderBaseMenu() {
     const btn = document.createElement('button');
     btn.setAttribute('role', 'menuitemradio');
     btn.setAttribute('aria-checked', i === baseIdx);
-    btn.textContent = b.label === 'OSM' ? 'OpenStreetMap' : '地理院 ' + b.label;
+    btn.textContent = baseName(b);
     btn.onclick = () => setBase(i);
     $('baseMenu').append(btn);
   });
@@ -105,9 +113,9 @@ function showBaseMenu(show) {
 async function setBase(i) {
   showBaseMenu(false);
   await mapReady;
-  map.setLayoutProperty(BASES[baseIdx].id, 'visibility', 'none');
+  if (BASES[baseIdx].url) map.setLayoutProperty(BASES[baseIdx].id, 'visibility', 'none');
   baseIdx = i;
-  map.setLayoutProperty(BASES[baseIdx].id, 'visibility', 'visible');
+  if (BASES[baseIdx].url) map.setLayoutProperty(BASES[baseIdx].id, 'visibility', 'visible');
   try { localStorage.setItem('base', BASES[i].id); } catch { /* 覚えられなくてもよい */ }
   renderBaseMenu();
 }
@@ -245,6 +253,7 @@ function routeRow(r) {
     <div class="actions">
       <button data-a="fit">地図で見る</button>
       <button data-a="date">日付を変える</button>
+      <button data-a="color">色を変える</button>
       <button data-a="rename">名前を変える</button>
       <button data-a="kml">KMLで書き出す</button>
       <button data-a="light">軽量ファイルで書き出す</button>
@@ -258,7 +267,23 @@ function routeRow(r) {
           <button data-a="date-save" class="primary">保存</button>
         </div>
       </div>
+      <div class="color-edit" hidden>
+        <div class="palette"></div>
+        <label>ほかの色 <input type="color" class="cpick"></label>
+        <p class="hint yr" hidden>「年で色分け」をオンにしている間は、年の色で表示されます。</p>
+        <div class="row"><button data-a="color-cancel">閉じる</button></div>
+      </div>
     </div>`;
+  const pal = li.querySelector('.palette');
+  for (const c of LINE_COLORS) {
+    const b = document.createElement('button');
+    b.dataset.a = 'color-set';
+    b.dataset.c = c;
+    b.style.background = c;
+    b.setAttribute('aria-label', '色 ' + c);
+    pal.append(b);
+  }
+  li.querySelector('.cpick').onchange = e => setColor(r, e.target.value, li);
   const cb = li.querySelector('input');
   cb.checked = r.visible;
   cb.onchange = () => setVisible([r], cb.checked);
@@ -273,7 +298,7 @@ function routeRow(r) {
   };
   li.querySelector('.actions').onclick = e => {
     const a = e.target.dataset?.a;
-    if (a) onAction(a, r, li);
+    if (a) onAction(a, r, li, e);
   };
   return li;
 }
@@ -285,10 +310,27 @@ async function setVisible(list, v) {
   await putRoutes(list);
 }
 
-async function onAction(a, r, li) {
+// ルートの線を全部その色にする（KML の中で線ごとに色が違っていても揃える）
+async function setColor(r, c, li) {
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+  for (const l of r.data.lines) l.color = c.toLowerCase();
+  featureCache.delete(r.id);
+  await putRoute(r);
+  if (!yearMode) li.querySelector('.swatch').style.background = c;
+  redraw();
+}
+
+async function onAction(a, r, li, e) {
   const base = r.data.name.replace(/[\\/:*?"<>|]/g, '_') || 'route';
   const ed = li.querySelector('.date-edit');
+  const ce = li.querySelector('.color-edit');
   if (a === 'fit') fitTo([r.data]);
+  else if (a === 'color') {
+    ce.querySelector('.cpick').value = r.data.lines[0]?.color || '#e6194b';
+    ce.querySelector('.yr').hidden = !yearMode;
+    ce.hidden = false;
+  } else if (a === 'color-cancel') ce.hidden = true;
+  else if (a === 'color-set') await setColor(r, e.target.dataset.c, li);
   else if (a === 'date') {
     ed.querySelector('.d1').value = r.data.date || '';
     ed.querySelector('.d2').value = r.data.dateEnd || '';
